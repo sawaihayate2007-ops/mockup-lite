@@ -30,7 +30,7 @@
 // Remove this file (and its import in main.tsx) before any public release;
 // see ~/workspace/mockup-lite-bridge/PROTOCOL.md.
 
-const APP = { name: "mockup-lite", version: "v26" };
+const APP = { name: "mockup-lite", version: "v27" };
 
 function allowedParentOrigin(origin: string): boolean {
   if (origin === window.location.origin) return true;

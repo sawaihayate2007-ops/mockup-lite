@@ -7,7 +7,16 @@ import { api, type ApiResponse } from "./api";
 
 const FIELDS = actionFields<typeof Actions>();
 
-// mockup-lite v26 — device frames + Apple Pencil sketching + UI components
+// v27: height the host shell reserves at the bottom (Muse app tab bar)
+// or the device safe area, whichever is larger. Normal-flow content is
+// padded by the SDK root, but position:fixed overlays escape that and
+// their buttons ended up under the bottom bar. Undefined vars (the
+// GitHub版 standalone build) fall back to 0.
+const BOTTOM_INSET =
+  "max(var(--bottom-padding, 0px), var(--twsa-safe-area-inset-bottom, 0px))";
+const dialogBottomPad = { paddingBottom: `calc(1rem + ${BOTTOM_INSET})` };
+
+// mockup-lite v27 — device frames + Apple Pencil sketching + UI components
 // + prototype links + feedback pins, saved server-side per project.
 // v2 added live URL-embed screen backgrounds (operate / annotate modes) so
 // existing apps can be red-lined without taking screenshots first.
@@ -265,6 +274,13 @@ const FIELDS = actionFields<typeof Actions>();
 // client swapped for a localStorage one with the same shapes, data
 // starting empty), replacing the earlier look-alike static replica,
 // so 部品選択 / drag / 赤入れ on the embed act on the real UI code.
+// v27: fixed-position dialogs/sheets (delete confirms, settings, AI
+// package, feedback sheet, prototype footer) now pad their bottom by
+// the host bottom bar (--bottom-padding) / safe area, so their buttons
+// are not hidden under the Muse app's bottom bar on phones (the
+// editor canvas already subtracted it; fixed overlays escaped it).
+// The GitHub版 embed URL gains ?v=27 via the one-time
+// applyV27GithubEmbedRefresh action so a stale cached v1 embed reloads.
 
 type CompType =
   | "button"
@@ -2337,7 +2353,7 @@ function Home({
       <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-safe">
         <div className="flex items-baseline gap-3 pb-1 pt-6">
           <h1 className="text-2xl font-bold">プロジェクト</h1>
-          <span className="rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8]">v26</span>
+          <span className="rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8]">v27</span>
         </div>
         <p className="pb-5 text-sm leading-relaxed text-[#94a3b8]">
           画面枠を置いて、Apple Pencilで描いて、部品を並べて、試作で遷移を確認する。スクショやURL埋め込みの上にも部品を置いて「ここにこのボタンを」と配置で伝えられる。
@@ -2607,7 +2623,7 @@ function Home({
       </main>
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="削除の確認">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={dialogBottomPad} role="dialog" aria-modal="true" aria-label="削除の確認">
           <div className="w-full max-w-sm rounded-2xl bg-[#1e293b] p-5">
             <p className="text-lg font-bold">「{deleteTarget.name}」を削除する？</p>
             <p className="pt-2 text-sm leading-relaxed text-[#94a3b8]">画面・部品・線は戻らない。要望の記録は残る。</p>
@@ -7787,7 +7803,7 @@ function Editor({
             className="hidden min-w-[36px] flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-1.5 text-base font-bold text-white focus:border-[#334155] focus:bg-[#0f172a] min-[520px]:block sm:text-lg"
           />
           <span className="flex-1 min-[520px]:hidden" aria-hidden />
-          <span className="hidden shrink-0 rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8] sm:inline">v26</span>
+          <span className="hidden shrink-0 rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8] sm:inline">v27</span>
           <span className="hidden shrink-0 text-xs text-[#94a3b8] md:inline" role="status">
             {saveState === "saving" && "保存中…"}
             {saveState === "saved" && "保存済み"}
@@ -10836,8 +10852,8 @@ function Editor({
 
       {/* v16 AI投入パッケージ: numbered image + matching structured text */}
       {packageView && (
-        <div className="fixed inset-0 z-50 bg-black/60" role="dialog" aria-modal="true" aria-label="AI用パッケージ">
-          <div className="absolute bottom-0 left-1/2 flex max-h-[92dvh] w-[min(560px,100vw)] -translate-x-1/2 flex-col rounded-t-3xl bg-[#16213a] shadow-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
+        <div className="fixed inset-0 z-50 bg-black/60" style={{ paddingBottom: BOTTOM_INSET }} role="dialog" aria-modal="true" aria-label="AI用パッケージ">
+          <div className="absolute bottom-0 left-1/2 flex w-[min(560px,100vw)] -translate-x-1/2 flex-col rounded-t-3xl bg-[#16213a] shadow-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl" style={{ maxHeight: `calc(92dvh - ${BOTTOM_INSET})` }}>
             <div className="flex items-center gap-2 border-b border-[#1e293b] px-4 py-3">
               <h2 className="flex-1 text-base font-bold">AI用パッケージ</h2>
               <button type="button" onClick={() => setPackageView(null)} className={btn}>
@@ -10930,7 +10946,10 @@ function Editor({
                 閉じる
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+              style={{ paddingBottom: `calc(0.75rem + ${BOTTOM_INSET})` }}
+            >
               <p className="rounded-xl bg-[#0f172a] px-3 py-2 text-sm leading-relaxed text-[#cbd5e1]">
                 対象: {appName || name} ・ 担当 {ASSIGNEE_LABEL[assignee]}
                 {activeScreen ? ` ・ 画面「${activeScreen.name}」` : " ・ 画面の指定なし"}
@@ -11186,7 +11205,7 @@ function Editor({
 
       {/* target app settings */}
       {settingsOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="対象アプリ設定">
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={dialogBottomPad} role="dialog" aria-modal="true" aria-label="対象アプリ設定">
           <div className="w-full max-w-md rounded-2xl bg-[#16213a] p-5">
             <h2 className="text-lg font-bold">対象アプリ設定</h2>
             <p className="pt-1 text-sm text-[#94a3b8]">要望はこのアプリ・担当に紐付いてMuseへ渡る。</p>
@@ -11240,7 +11259,7 @@ function Editor({
 
       {/* delete screen confirm */}
       {deleteScreenId && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="画面削除の確認">
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={dialogBottomPad} role="dialog" aria-modal="true" aria-label="画面削除の確認">
           <div className="w-full max-w-sm rounded-2xl bg-[#16213a] p-5">
             <p className="text-lg font-bold">
               「{doc.screens.find((s) => s.id === deleteScreenId)?.name}」を削除する？
@@ -11346,7 +11365,7 @@ function Editor({
               );
             })()}
           </div>
-          <p className="px-4 pb-safe pt-1 text-center text-xs text-[#64748b]">
+          <p className="px-4 pt-1 text-center text-xs text-[#64748b]" style={{ paddingBottom: `calc(0.25rem + ${BOTTOM_INSET})` }}>
             青い → の付いた部品（遷移先を設定した部品）をタップすると画面が切り替わる。
           </p>
         </div>
