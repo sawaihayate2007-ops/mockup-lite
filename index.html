@@ -1,136 +1,19 @@
 <!doctype html>
 <html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6d28d9">
-<title>mockup-lite</title>
-<link rel="stylesheet" href="styles.css?v=1">
-<script src="app.js?v=1" defer></script>
-</head>
-<body>
-<!-- ホーム画面 -->
-<section id="homeScreen" aria-label="ホーム">
-  <header class="home-top">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">M</div>
-      <div>
-        <h1>mockup-lite</h1>
-        <p>既存部品を動かして指示を渡す <span id="versionHome" class="version">v1</span></p>
-      </div>
-    </div>
-    <div class="home-actions">
-      <button id="feedbackListBtn" class="ghost" type="button">要望一覧</button>
-      <button id="importBtn" class="ghost" type="button">読み込み</button>
-      <button id="newProjectBtn" class="primary" type="button">＋ 新規作成</button>
-    </div>
-  </header>
-  <main id="projectList" class="project-list" aria-label="プロジェクト一覧">
-    <article class="project-card">
-      <div class="project-thumb thumb-shelf" aria-hidden="true">本棚</div>
-      <h2>ShelfBooks</h2>
-      <p>担当 main・URL埋め込み</p>
-      <button class="open-project primary" type="button" data-project="ShelfBooks">開く</button>
-    </article>
-    <article class="project-card">
-      <div class="project-thumb thumb-math" aria-hidden="true">数学</div>
-      <h2>数学アプリ</h2>
-      <p>担当 dev・URL埋め込み</p>
-      <button class="open-project primary" type="button" data-project="数学アプリ">開く</button>
-    </article>
-    <article class="project-card">
-      <div class="project-thumb thumb-english" aria-hidden="true">英語</div>
-      <h2>英語アプリ</h2>
-      <p>担当 eng・URL埋め込み</p>
-      <button class="open-project primary" type="button" data-project="英語アプリ">開く</button>
-    </article>
-    <article class="project-card">
-      <div class="project-thumb thumb-mockup" aria-hidden="true">mockup</div>
-      <h2>mockup-lite</h2>
-      <p>担当 main・この画面自体</p>
-      <button class="open-project primary" type="button" data-project="mockup-lite">開く</button>
-    </article>
-  </main>
-</section>
-
-<!-- 編集画面 -->
-<section id="editorScreen" aria-label="編集画面" hidden>
-  <header class="editor-top" aria-label="上タブ">
-    <button id="backBtn" class="icon-btn" type="button" aria-label="戻る">←</button>
-    <strong id="editorTitle">mockup-lite</strong>
-    <div class="segmented" role="tablist" aria-label="モード">
-      <button id="modeOperateBtn" type="button" role="tab" aria-selected="true" class="active">操作</button>
-      <button id="modeSelectBtn" type="button" role="tab" aria-selected="false">部品選択</button>
-    </div>
-    <button id="pencilBtn" class="icon-btn" type="button" aria-label="鉛筆で赤入れ" aria-pressed="false">✎</button>
-    <button id="eraserBtn" class="icon-btn" type="button" aria-label="消しゴム">⌫</button>
-    <button id="colorBlackBtn" class="color-dot black active" type="button" aria-label="黒"></button>
-    <button id="colorRedBtn" class="color-dot red" type="button" aria-label="赤"></button>
-    <button id="undoBtn" class="icon-btn" type="button" aria-label="元に戻す">↩</button>
-    <button id="redoBtn" class="icon-btn" type="button" aria-label="やり直す">↪</button>
-    <span id="saveState" class="save-state">保存済み</span>
-    <button id="feedbackBtn" class="ghost" type="button">要望</button>
-    <span id="versionEditor" class="version">v1</span>
-  </header>
-
-  <div id="guidePill" class="guide-pill">
-    <span id="guideText">今: 編集画面</span>
-    <button id="guideFoldBtn" type="button">畳む</button>
-  </div>
-
-  <main id="canvas" class="canvas" aria-label="キャンバス">
-    <div class="screen-frame" id="screenFrame">
-      <div class="frame-head">
-        <span id="frameName">ホーム</span>
-        <button id="frameOrientationBtn" type="button">横向き</button>
-        <button id="frameSizeBtn" type="button">iPhone</button>
-      </div>
-      <div class="frame-body" id="frameBody">
-        <h2 class="mock-heading">ホーム</h2>
-        <p class="mock-text">既存のボタンをつかんで動かす場所</p>
-        <button id="mockPrimaryBtn" class="mock-primary" type="button">新規作成</button>
-        <button id="mockSecondaryBtn" class="mock-secondary" type="button">要望一覧</button>
-        <label class="mock-label">コメント
-          <input id="mockCommentInput" type="text" placeholder="ここへ動かして">
-        </label>
-        <div class="mock-card">
-          <strong>プロジェクト</strong>
-          <span>ShelfBooks・数学・英語</span>
-          <button id="mockOpenBtn" type="button">開く</button>
-        </div>
-      </div>
-    </div>
-
-    <aside id="objectPanel" class="object-panel" aria-label="部品パネル" hidden>
-      <button id="panelFoldBtn" type="button">畳む</button>
-      <button id="panelDuplicateBtn" type="button">複製</button>
-      <button id="panelDeleteBtn" type="button">削除</button>
-      <button id="panelFrontBtn" type="button">前面へ</button>
-      <button id="panelBackBtn" type="button">背面へ</button>
-    </aside>
-  </main>
-
-  <div class="zoom-pill" aria-label="拡大率">
-    <button id="zoomOutBtn" type="button" aria-label="縮小">−</button>
-    <span id="zoomPct">100%</span>
-    <button id="zoomInBtn" type="button" aria-label="拡大">＋</button>
-  </div>
-</section>
-
-<!-- 要望シート（小さい画面） -->
-<div id="feedbackSheet" class="sheet" role="dialog" aria-modal="true" aria-label="要望シート" hidden>
-  <div class="sheet-card">
-    <div class="sheet-head">
-      <strong>要望</strong>
-      <button id="feedbackCloseBtn" type="button" aria-label="閉じる">×</button>
-    </div>
-    <div id="feedbackList" class="feedback-list">
-      <p class="feedback-empty">未対応の要望はない</p>
-      <button id="feedbackPlaceBtn" type="button">場所を見る</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast" class="toast" role="status" hidden></div>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>mockup-lite</title>
+    <!-- 背景色は client/src/theme.css の --bg と同じ。読み込み中の白フラッシュ防止。 -->
+    <style>
+      html, body { background: #0f172a; }
+    </style>
+    <link rel="stylesheet" href="./assets/app.css" />
+    <script src="./assets/app.js" type="module"></script>
+  </head>
+  <body>
+    <div data-generated-space-root=""></div>
+  </body>
 </html>
