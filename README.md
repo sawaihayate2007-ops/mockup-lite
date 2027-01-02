@@ -5,16 +5,18 @@
 自体の画面を URL 埋め込みして、部品選択・ドラッグ・赤入れで編集
 できるようにするための編集対象。見た目を似せた再現ではない。
 
-版: v27（スペース版と共通）
+版: v28（スペース版と共通）
+
+v28: 英語React Grab試用URL（https://english-react-grab-trial.pages.dev）を埋め込み先プリセット「北大英語（試用）」として追加（本番URLは置き換えない）。部品選択時、bridge応答の componentName / sourceFile / sourcePath / sourceLine / sourceColumn を表示し、要望へ自動添付する。フィールドが無い本番埋め込みでは従来通り。
 
 ## 同じコードである根拠
 
 | ファイル | スペース版との関係 |
 | --- | --- |
-| `client/src/App.tsx` | 一字一句同じ（sha256 `884a9fa1…`） |
-| `client/src/bridge.ts` | 一字一句同じ（sha256 `c9eabf58…`） |
+| `client/src/App.tsx` | 一字一句同じ（sha256 `ae4d66a4…`） |
+| `client/src/bridge.ts` | 一字一句同じ（sha256 `2889359c…`） |
 | `client/src/theme.css` | 一字一句同じ（sha256 `a73773b8…`） |
-| `client/src/globals.d.ts` | 一字一句同じ |
+| `client/src/globals.d.ts` | 一字一句同じ（sha256 `35d26ea6…`） |
 | `client/src/api.ts` | **差し替え**。スペース版はサーバ側アクションを呼ぶ。GitHub版は同じメソッド名・引数・戻り値の形で、保存先だけ端末の localStorage。検証用 zod スキーマはサーバ側 `server/src/actions.ts` から一字一句写した |
 | `client/src/main.tsx` | ほぼ同じ。QueryClient を自前で作り、SDK 用ルートクラスの付け外しだけ違う |
 | `shims/space-sdk-client.ts` | `bytesToBase64` の差し替え（App.tsx の import は無変更、ビルド時に向き先を変える） |
