@@ -16,7 +16,7 @@ const BOTTOM_INSET =
   "max(var(--bottom-padding, 0px), var(--twsa-safe-area-inset-bottom, 0px))";
 const dialogBottomPad = { paddingBottom: `calc(1rem + ${BOTTOM_INSET})` };
 
-// mockup-lite v27 — device frames + Apple Pencil sketching + UI components
+// mockup-lite v28 — device frames + Apple Pencil sketching + UI components
 // + prototype links + feedback pins, saved server-side per project.
 // v2 added live URL-embed screen backgrounds (operate / annotate modes) so
 // existing apps can be red-lined without taking screenshots first.
@@ -124,7 +124,7 @@ const dialogBottomPad = { paddingBottom: `calc(1rem + ${BOTTOM_INSET})` };
 // overlaid on the same screen after re-fetching the component list:
 // 指示先 vs 今の位置, 合っている/ずれている/見つからない (done rows too).
 // (4) 特定情報 — bridge-reported selector / componentName / sourceFile
-// ride along on the row (never shown on screen).
+// ride along on the row (shown from v28; see the v28 note).
 // (5) 指示束 — move/style/placed/pin instructions on one screen bundle
 // into one numbered feedback row with on-canvas number markers.
 // All placement additions are optional/defaulted: old rows keep parsing.
@@ -281,6 +281,18 @@ const dialogBottomPad = { paddingBottom: `calc(1rem + ${BOTTOM_INSET})` };
 // editor canvas already subtracted it; fixed overlays escaped it).
 // The GitHub版 embed URL gains ?v=27 via the one-time
 // applyV27GithubEmbedRefresh action so a stale cached v1 embed reloads.
+// v28: the 英語アプリ project gains a 北大英語（試用） URL-embed screen
+// (https://english-react-grab-trial.pages.dev, React Grab trial) via
+// the one-time applyV28EnglishTrialEmbed action; the production embed
+// and appUrl stay as they are. When a picked control's bridge reply
+// carries componentName / sourceFile / sourcePath / sourceLine /
+// sourceColumn, the pick guidance shows the component name and source
+// location, and they ride along on the feedback placement
+// (codeComponentName / sourceFile / sourcePath / sourceLine /
+// sourceColumn), in the feedback-list summary and in the AI package's
+// 特定情報. Bridges reporting none of it (production) behave exactly
+// as before; old feedback rows parse with ""/null defaults. Dragging
+// is unchanged.
 
 type CompType =
   | "button"
@@ -443,6 +455,12 @@ function normalizeEmbedUrl(raw: string): string | null {
     return null;
   }
 }
+// v28: 埋め込み先プリセット。本番URLの置き換えではなく、試用URLを
+// 新しい画面として追加する入口。データはバックアップ読み込み前提で、
+// ログインはさせない（eng側の試用ビルド運用）。
+const EMBED_PRESETS = [
+  { name: "北大英語（試用）", url: "https://english-react-grab-trial.pages.dev" },
+] as const;
 type Assignee = "main" | "dev" | "eng";
 type FeedbackStatus = "open" | "relayed" | "in_progress" | "done";
 const ASSIGNEE_LABEL: Record<Assignee, string> = {
@@ -1231,6 +1249,10 @@ interface Placement {
   selector: string;
   codeComponentName: string;
   sourceFile: string;
+  // v28: exact source location ("" / null when not reported).
+  sourcePath: string;
+  sourceLine: number | null;
+  sourceColumn: number | null;
   styleDiff: StyleDiffEntry[];
   distances: RectDistances | null;
   bundleId: string;
@@ -1356,6 +1378,9 @@ function buildPlacements(screen: Screen, onlyIds?: Set<string>, extraNeighbors: 
         selector: "",
         codeComponentName: "",
         sourceFile: "",
+        sourcePath: "",
+        sourceLine: null,
+        sourceColumn: null,
         styleDiff: [] as StyleDiffEntry[],
         distances: distancesFor(dest ?? c, f, [
           ...screen.components
@@ -1377,9 +1402,43 @@ function buildPlacements(screen: Screen, onlyIds?: Set<string>, extraNeighbors: 
     });
 }
 
+// v28: "ComponentName · src/path/File.tsx:12:3" from whatever source
+// identification a bridge reported ("" when it reported none, so
+// production embeds show nothing extra). sourcePath wins over
+// sourceFile for the location; line/column append when present.
+function sourceInfoLabel(info: {
+  componentName?: string;
+  sourceFile?: string;
+  sourcePath?: string;
+  sourceLine?: number | null;
+  sourceColumn?: number | null;
+}): string {
+  const loc = info.sourcePath || info.sourceFile || "";
+  const at =
+    loc && info.sourceLine !== null && info.sourceLine !== undefined
+      ? `${loc}:${info.sourceLine}${
+          info.sourceColumn !== null && info.sourceColumn !== undefined
+            ? `:${info.sourceColumn}`
+            : ""
+        }`
+      : loc;
+  return [info.componentName ?? "", at].filter(Boolean).join(" · ");
+}
+function placementSourceLabel(
+  pl: Placement | Feedback["placements"][number],
+): string {
+  return sourceInfoLabel({
+    componentName: pl.codeComponentName,
+    sourceFile: pl.sourceFile,
+    sourcePath: pl.sourcePath,
+    sourceLine: pl.sourceLine,
+    sourceColumn: pl.sourceColumn,
+  });
+}
+
 // One-line-per-placement summary shown in the feedback list. v14 adds
-// bundle numbers, style diffs and edge distances; selector / sourceFile
-// stay off screen by design (they are for the implementing Muse).
+// bundle numbers, style diffs and edge distances; v28 adds the source
+// location (出典 ComponentName · path:line:col) when reported.
 function placementSummary(f: Feedback): string {
   if (!f.placements.length) return "";
   const ordered = [...f.placements].sort(
@@ -1399,7 +1458,13 @@ function placementSummary(f: Feedback): string {
         pl.keepConditions?.length ? `維持: ${pl.keepConditions.join("・")}` : "",
         pl.intent ? `意図: ${pl.intent}` : "",
       ].filter(Boolean);
-      const extra = [diff ? `見た目 ${diff}` : "", dist ? `距離 ${dist}` : "", ...scopeBits]
+      const src = placementSourceLabel(pl);
+      const extra = [
+        src ? `出典 ${src}` : "",
+        diff ? `見た目 ${diff}` : "",
+        dist ? `距離 ${dist}` : "",
+        ...scopeBits,
+      ]
         .filter(Boolean)
         .join("／");
       if (pl.kind === "text" || pl.kind === "hide" || pl.kind === "delete") {
@@ -1463,7 +1528,9 @@ function placementSummary(f: Feedback): string {
 // app:{name,version,screen,url}, viewport:{width,height},
 // components:[{id,name,role,rect:{x,y,width,height}}]} with rect in CSS px.
 // v14 optional per-component fields: selector, componentName (code-side
-// name), sourceFile, and style {fontSize,padding,color,backgroundColor}
+// name), sourceFile, and style {fontSize,padding,color,backgroundColor};
+// v28 adds sourcePath / sourceLine / sourceColumn (exact source
+// location, e.g. React Grab) — shown in the pick guidance when sent.
 // (current values for the style trial). Apps that do not send them keep
 // working; absent style values are recorded as 現在値不明.
 // from the iframe viewport's top-left, plus a one-time
@@ -1486,6 +1553,9 @@ interface BridgeComp {
   selector?: string;
   componentName?: string;
   sourceFile?: string;
+  sourcePath?: string;
+  sourceLine?: number;
+  sourceColumn?: number;
   style?: BridgeStyle;
   // v16 optional layout context + extra code identification.
   layout?: BridgeLayout;
@@ -1598,6 +1668,9 @@ interface MoveDraft {
     selector?: string;
     componentName?: string;
     sourceFile?: string;
+    sourcePath?: string;
+    sourceLine?: number;
+    sourceColumn?: number;
     style?: BridgeStyle;
     // v16 optional layout context + extra code identification.
     layout?: BridgeLayout;
@@ -1687,7 +1760,8 @@ function instrOf(draft: MoveDraft): InstrOptions {
 // (single member) is the dest box size so the style trial's 幅/高さ land
 // in toW/toH + styleDiff; distances are computed against bridge
 // neighbours (when known) and placed components; selector /
-// codeComponentName / sourceFile ride along off-screen. styleOnly
+// codeComponentName / sourceFile / sourcePath / sourceLine /
+// sourceColumn ride along (v28: also shown in the guidance). styleOnly
 // saves kind:"style" with the destination at the origin.
 function buildMovePlacements(
   screen: Screen,
@@ -1776,6 +1850,9 @@ function buildMovePlacements(
       selector: comp?.selector ?? "",
       codeComponentName: comp?.componentName ?? "",
       sourceFile: comp?.sourceFile ?? "",
+      sourcePath: comp?.sourcePath ?? "",
+      sourceLine: comp?.sourceLine ?? null,
+      sourceColumn: comp?.sourceColumn ?? null,
       styleDiff:
         members.length === 1
           ? styleDiffFor(o, d, comp?.style, draft.styleDraft)
@@ -1906,6 +1983,9 @@ function buildPinPlacement(screen: Screen, pin: PendingPin, text: string): Place
     selector: "",
     codeComponentName: "",
     sourceFile: "",
+    sourcePath: "",
+    sourceLine: null,
+    sourceColumn: null,
     styleDiff: [],
     distances: distancesFor(
       rect,
@@ -2178,7 +2258,28 @@ function placementDetailLines(pl: Placement | Feedback["placements"][number]): s
     pl.componentId ? `id=${pl.componentId}` : "",
     pl.selector ? `selector=${pl.selector}${pl.selectorCount !== null && pl.selectorCount !== undefined ? `（一致${pl.selectorCount}件）` : ""}` : "",
     pl.codeComponentName ? `component=${pl.codeComponentName}` : "",
-    pl.sourceFile ? `file=${pl.sourceFile}` : "",
+    pl.sourceFile
+      ? `file=${pl.sourceFile}${
+          !pl.sourcePath && pl.sourceLine !== null && pl.sourceLine !== undefined
+            ? `:${pl.sourceLine}${
+                pl.sourceColumn !== null && pl.sourceColumn !== undefined
+                  ? `:${pl.sourceColumn}`
+                  : ""
+              }`
+            : ""
+        }`
+      : "",
+    pl.sourcePath
+      ? `path=${pl.sourcePath}${
+          pl.sourceLine !== null && pl.sourceLine !== undefined
+            ? `:${pl.sourceLine}${
+                pl.sourceColumn !== null && pl.sourceColumn !== undefined
+                  ? `:${pl.sourceColumn}`
+                  : ""
+              }`
+            : ""
+        }`
+      : "",
     pl.className ? `class="${pl.className}"` : "",
     pl.cssVars?.length ? `CSS変数: ${pl.cssVars.map((v) => `${v.name}:${v.value}`).join("; ")}` : "",
   ].filter(Boolean);
@@ -2353,7 +2454,7 @@ function Home({
       <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-safe">
         <div className="flex items-baseline gap-3 pb-1 pt-6">
           <h1 className="text-2xl font-bold">プロジェクト</h1>
-          <span className="rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8]">v27</span>
+          <span className="rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8]">v28</span>
         </div>
         <p className="pb-5 text-sm leading-relaxed text-[#94a3b8]">
           画面枠を置いて、Apple Pencilで描いて、部品を並べて、試作で遷移を確認する。スクショやURL埋め込みの上にも部品を置いて「ここにこのボタンを」と配置で伝えられる。
@@ -4048,6 +4149,19 @@ function Editor({
           };
           const optStr = (v: unknown, max: number) =>
             typeof v === "string" && v.trim() ? v.slice(0, max) : undefined;
+          // v28 source line/column: a finite number, or a numeric
+          // string; anything else (or negative) = not reported.
+          const optPosInt = (v: unknown) => {
+            const n =
+              typeof v === "number"
+                ? v
+                : typeof v === "string" && /^\d+$/.test(v.trim())
+                  ? Number(v.trim())
+                  : NaN;
+            return Number.isFinite(n) && n >= 0
+              ? Math.min(1000000, Math.round(n))
+              : undefined;
+          };
           const styleVal = (v: unknown, px: boolean) => {
             if (typeof v === "number" && Number.isFinite(v)) return px ? `${v}px` : String(v);
             if (typeof v === "string" && v.trim()) return v.trim().slice(0, 120);
@@ -4099,6 +4213,9 @@ function Editor({
             selector: optStr(raw.selector, 500),
             componentName: optStr(raw.componentName, 200),
             sourceFile: optStr(raw.sourceFile, 500),
+            sourcePath: optStr(raw.sourcePath, 1000),
+            sourceLine: optPosInt(raw.sourceLine),
+            sourceColumn: optPosInt(raw.sourceColumn),
             style:
               style && Object.values(style).some(Boolean) ? style : undefined,
             layout: layout && Object.values(layout).some(Boolean) ? layout : undefined,
@@ -4193,6 +4310,9 @@ function Editor({
               selector: fresh.selector ?? draft.comp.selector,
               componentName: fresh.componentName ?? draft.comp.componentName,
               sourceFile: fresh.sourceFile ?? draft.comp.sourceFile,
+              sourcePath: fresh.sourcePath ?? draft.comp.sourcePath,
+              sourceLine: fresh.sourceLine ?? draft.comp.sourceLine,
+              sourceColumn: fresh.sourceColumn ?? draft.comp.sourceColumn,
               style: fresh.style ?? draft.comp.style,
               layout: fresh.layout ?? draft.comp.layout,
               className: fresh.className ?? draft.comp.className,
@@ -5020,6 +5140,9 @@ function Editor({
         selector: hit.c.selector,
         componentName: hit.c.componentName,
         sourceFile: hit.c.sourceFile,
+        sourcePath: hit.c.sourcePath,
+        sourceLine: hit.c.sourceLine,
+        sourceColumn: hit.c.sourceColumn,
         style: hit.c.style,
         layout: hit.c.layout,
         className: hit.c.className,
@@ -5123,6 +5246,9 @@ function Editor({
             selector: hit.c.selector,
             componentName: hit.c.componentName,
             sourceFile: hit.c.sourceFile,
+            sourcePath: hit.c.sourcePath,
+            sourceLine: hit.c.sourceLine,
+            sourceColumn: hit.c.sourceColumn,
             style: hit.c.style,
             layout: hit.c.layout,
             className: hit.c.className,
@@ -5277,6 +5403,9 @@ function Editor({
       selector: hit.c.selector,
       componentName: hit.c.componentName,
       sourceFile: hit.c.sourceFile,
+      sourcePath: hit.c.sourcePath,
+      sourceLine: hit.c.sourceLine,
+      sourceColumn: hit.c.sourceColumn,
       style: hit.c.style,
       layout: hit.c.layout,
       className: hit.c.className,
@@ -6736,6 +6865,45 @@ function Editor({
     );
   }
 
+  // v28: プリセットURLを新しい画面として追加する（既存画面・本番URLは
+  // 置き換えない）。同じURLの画面が既にあればそれを開く。
+  function addEmbedPreset(preset: (typeof EMBED_PRESETS)[number]) {
+    const existing = docRef.current.screens.find(
+      (s) => bgKindOf(s) === "url" && s.embedUrl === preset.url,
+    );
+    if (existing) {
+      setActiveScreenId(existing.id);
+      setEmbedMode("operate");
+      setNotice(`「${preset.name}」は既にあるので、その画面を開いた。`);
+      return;
+    }
+    const screens = docRef.current.screens;
+    const maxX = screens.length ? Math.max(...screens.map((s) => s.x + frameOf(s).w)) : -20;
+    const screen: Screen = {
+      id: uid(),
+      name: preset.name,
+      kind: "ipad",
+      orientation: "portrait",
+      x: maxX + 60,
+      y: 40,
+      bgKey: null,
+      bgKind: "url",
+      embedUrl: preset.url,
+      components: [],
+      strokes: [],
+    };
+    const next = { version: 1 as const, screens: [...screens, screen] };
+    commit(next);
+    setActiveScreenId(screen.id);
+    clearSelection();
+    setPanelOpen(true);
+    setEmbedMode("operate");
+    requestAnimationFrame(() => fitView(next.screens));
+    setNotice(
+      `「${preset.name}」を埋め込んだ。部品選択で既存部品をつかむと、部品名とファイル・行番号が要望に自動で付く。`,
+    );
+  }
+
   function setScreenBgKind(screen: Screen, kind: BgKind) {
     if (kind === "screenshot" && !screen.bgKey) {
       // No screenshot yet: importing one is the way to get this background.
@@ -7803,7 +7971,7 @@ function Editor({
             className="hidden min-w-[36px] flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-1.5 text-base font-bold text-white focus:border-[#334155] focus:bg-[#0f172a] min-[520px]:block sm:text-lg"
           />
           <span className="flex-1 min-[520px]:hidden" aria-hidden />
-          <span className="hidden shrink-0 rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8] sm:inline">v27</span>
+          <span className="hidden shrink-0 rounded-full bg-[#1e293b] px-2 py-0.5 font-mono text-xs text-[#94a3b8] sm:inline">v28</span>
           <span className="hidden shrink-0 text-xs text-[#94a3b8] md:inline" role="status">
             {saveState === "saving" && "保存中…"}
             {saveState === "saved" && "保存済み"}
@@ -9299,6 +9467,16 @@ function Editor({
                 <button type="button" onClick={addEmbedScreen} className={btnPrimary}>
                   URLを埋め込む
                 </button>
+                {EMBED_PRESETS.map((preset) => (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => addEmbedPreset(preset)}
+                    className={btn}
+                  >
+                    {preset.name}を埋め込む
+                  </button>
+                ))}
                 <button type="button" onClick={() => fileRef.current?.click()} className={btn}>
                   スクショを取り込む
                 </button>
@@ -9634,6 +9812,16 @@ function Editor({
               >
                 対象アプリURLを入れる
               </button>
+              {EMBED_PRESETS.map((preset) => (
+                <button
+                  key={preset.url}
+                  type="button"
+                  className={btn}
+                  onClick={() => addEmbedPreset(preset)}
+                >
+                  {preset.name}を追加
+                </button>
+              ))}
               <div className="flex items-center gap-1.5" role="group" aria-label="埋め込み画面の操作モード">
                 <button
                   type="button"
@@ -9932,7 +10120,9 @@ function Editor({
             URL embeds it sits below the mode toggle. The 見た目 adjust
             row starts folded and opens only from its button; the done
             stage adds name / comment inputs. Short text only; ids/roles
-            stay in the saved feedback data. */}
+            stay in the saved feedback data, while v28 source
+            identification (component name + path:line:col) shows as
+            one small line when the bridge reports it. */}
         {moveDraft &&
           !(moveDraft.source === "bridge" && moveDraft.stage === "pick") &&
           (() => {
@@ -9943,6 +10133,13 @@ function Editor({
               .map((m) => m.comp?.name || m.label.trim())
               .filter(Boolean)
               .join("・");
+            // v28: source identification the bridge reported for the
+            // picked control(s) — component name + file/path:line:col,
+            // shown under the guidance line and saved on the feedback.
+            // Empty when the app reports none (production): no line.
+            const sourceLabels = members
+              .map((m) => (m.comp ? sourceInfoLabel(m.comp) : ""))
+              .filter(Boolean);
             // v16 instruction options + non-default small label.
             const instr = instrOf(moveDraft);
             const instrLabel = nonDefaultInstrLabel(instr);
@@ -10064,6 +10261,14 @@ function Editor({
                     畳む
                   </button>
                 </div>
+                {sourceLabels.length > 0 && (
+                  <div
+                    className="max-w-[min(400px,calc(100vw-36px))] select-text truncate pt-0.5 font-mono text-[11px] leading-4 text-[#93c5fd]"
+                    title={sourceLabels.join(" / ")}
+                  >
+                    {sourceLabels.join(" / ")}
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-1 pt-1">
                   {canSaveInstr && (
                     <button

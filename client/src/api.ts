@@ -161,6 +161,10 @@ const placementSchema = z.object({
   selector: z.string().max(500).default(""),
   codeComponentName: z.string().max(200).default(""),
   sourceFile: z.string().max(500).default(""),
+  // v28 React Grab trial fields (optional; absent on production embeds).
+  sourcePath: z.string().max(1000).default(""),
+  sourceLine: z.number().int().min(0).max(1000000).nullable().default(null),
+  sourceColumn: z.number().int().min(0).max(1000000).nullable().default(null),
   // v14 style trial diff: one entry per changed property. `from` is the
   // bridge-reported current value, or null when the bridge did not report
   // it (現在値不明 — never guessed); `to` is the desired value.

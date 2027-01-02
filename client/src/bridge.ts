@@ -30,7 +30,7 @@
 // Remove this file (and its import in main.tsx) before any public release;
 // see ~/workspace/mockup-lite-bridge/PROTOCOL.md.
 
-const APP = { name: "mockup-lite", version: "v27" };
+const APP = { name: "mockup-lite", version: "v28" };
 
 function allowedParentOrigin(origin: string): boolean {
   if (origin === window.location.origin) return true;
@@ -160,6 +160,11 @@ function collectComponents() {
     selector?: string;
     componentName?: string;
     sourceFile?: string;
+    // v28: exact source location when an app reports it (React Grab
+    // trial). This responder has no such data and leaves them unset.
+    sourcePath?: string;
+    sourceLine?: number;
+    sourceColumn?: number;
     style?: {
       fontSize?: string;
       padding?: string;
